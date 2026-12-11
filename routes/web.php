@@ -54,6 +54,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/gestao', [TelaController::class, 'gestao'])->name('gestao');
     Route::get('/clientes', [TelaController::class, 'clientes'])->name('clientes');
     Route::get('/clientes/{empresa}', [TelaController::class, 'cliente'])->name('cliente');
+    Route::get('/movimentacao', [TelaController::class, 'movimentacao'])->name('movimentacao');
     Route::get('/usuarios', [TelaController::class, 'usuarios'])->name('usuarios');
     Route::get('/comercial', [TelaController::class, 'comercial'])->name('comercial');
     Route::get('/marketing', [TelaController::class, 'marketing'])->name('marketing');
@@ -103,6 +104,12 @@ Route::middleware('auth')->group(function () {
         Route::patch('/empresas/{empresa}/omie', [Api\EmpresaController::class, 'atualizarOmie']);
         Route::post('/empresas/{empresa}/omie/sincronizar', [Api\EmpresaController::class, 'sincronizarOmie']);
         Route::delete('/empresas/{empresa}', [Api\EmpresaController::class, 'destroy']);
+
+        Route::get('/movimentacao/empresas', [Api\DistratoController::class, 'empresas']);
+        Route::get('/movimentacao/{periodo}', [Api\DistratoController::class, 'movimentacao']);
+        Route::post('/distratos', [Api\DistratoController::class, 'store']);
+        Route::put('/distratos/{distrato}', [Api\DistratoController::class, 'update']);
+        Route::delete('/distratos/{distrato}', [Api\DistratoController::class, 'destroy']);
 
         Route::get('/reunioes', [Api\ReuniaoController::class, 'index']);
         Route::post('/reunioes', [Api\ReuniaoController::class, 'store']);

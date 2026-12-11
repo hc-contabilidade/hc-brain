@@ -92,6 +92,11 @@ class Empresa extends Model
             ->orderBy('empresa_treinamento.ordem');
     }
 
+    public function distrato(): HasOne
+    {
+        return $this->hasOne(Distrato::class);
+    }
+
     public function historicosConhecimento(): HasMany
     {
         return $this->hasMany(HistoricoConhecimento::class)->orderByDesc('sincronizado_em')->orderBy('nome');

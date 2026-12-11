@@ -26,6 +26,7 @@ final class Telas
         ['id' => 'comercial', 'titulo' => 'Comercial', 'icone' => 'layout-grid', 'grupo' => 'Gestão', 'rota' => '/comercial'],
         ['id' => 'marketing', 'titulo' => 'Marketing', 'icone' => 'megaphone', 'grupo' => 'Gestão', 'rota' => '/marketing'],
         ['id' => 'clientes', 'titulo' => 'Empresas & clientes', 'icone' => 'building-2', 'grupo' => 'Clientes e operação', 'rota' => '/clientes'],
+        ['id' => 'movimentacao', 'titulo' => 'Novos clientes & distratos', 'icone' => 'user-plus', 'grupo' => 'Clientes e operação', 'rota' => '/movimentacao'],
         ['id' => 'reunioes', 'titulo' => 'Reuniões', 'icone' => 'calendar', 'grupo' => 'Clientes e operação', 'rota' => '/reunioes', 'contador' => 'reunioes'],
         ['id' => 'projetos', 'titulo' => 'Projetos', 'icone' => 'rocket', 'grupo' => 'Clientes e operação', 'rota' => '/projetos'],
         ['id' => 'processos', 'titulo' => 'Processos', 'icone' => 'settings', 'grupo' => 'Clientes e operação', 'rota' => '/processos'],

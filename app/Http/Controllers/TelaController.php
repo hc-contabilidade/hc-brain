@@ -78,6 +78,11 @@ class TelaController extends Controller
         return view('telas.cliente', ['empresa' => $registro]);
     }
 
+    public function movimentacao(): View
+    {
+        return view('telas.movimentacao');
+    }
+
     public function usuarios(): View
     {
         return view('telas.usuarios');

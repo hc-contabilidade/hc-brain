@@ -127,7 +127,7 @@ final class GestaoEstrategica
      *
      * @return list<string>
      */
-    private static function meses(string $periodo): array
+    public static function meses(string $periodo): array
     {
         $fim = Carbon::createFromFormat('Y-m-d', "{$periodo}-01")->startOfDay();
 
@@ -140,7 +140,7 @@ final class GestaoEstrategica
      * @param  list<string>  $meses
      * @return array{Carbon, Carbon}
      */
-    private static function intervalo(array $meses): array
+    public static function intervalo(array $meses): array
     {
         return [
             Carbon::createFromFormat('Y-m-d', "{$meses[0]}-01")->startOfDay(),
@@ -179,14 +179,24 @@ final class GestaoEstrategica
      */
     private static function novosClientesPorMes(array $meses): array
     {
-        return self::contarPorMes(
-            EmpresaFinanceiro::query()
-                ->whereBetween('desde', self::intervalo($meses))
-                ->get(['desde', 'total', 'updated_at'])
-                ->reject(fn (EmpresaFinanceiro $financeiro) => (int) $financeiro->total === 0
-                    && $financeiro->desde->isSameDay($financeiro->updated_at))
-                ->pluck('desde'),
-        );
+        return self::contarPorMes(self::novosClientes($meses)->pluck('desde'));
+    }
+
+    /**
+     * Contratos que começaram dentro dos meses, sem os "desde" que a
+     * sincronização preencheu com o dia em que rodou.
+     *
+     * @param  list<string>  $meses
+     * @return Collection<int, EmpresaFinanceiro>
+     */
+    public static function novosClientes(array $meses): Collection
+    {
+        return EmpresaFinanceiro::query()
+            ->whereBetween('desde', self::intervalo($meses))
+            ->get(['empresa_id', 'desde', 'total', 'updated_at'])
+            ->reject(fn (EmpresaFinanceiro $financeiro) => (int) $financeiro->total === 0
+                && $financeiro->desde->isSameDay($financeiro->updated_at))
+            ->values();
     }
 
     /**
@@ -217,7 +227,7 @@ final class GestaoEstrategica
      * @param  Collection<int, Carbon|null>  $datas
      * @return array<string, int>
      */
-    private static function contarPorMes(Collection $datas): array
+    public static function contarPorMes(Collection $datas): array
     {
         return $datas
             ->filter()
@@ -230,7 +240,7 @@ final class GestaoEstrategica
      * @param  list<string>  $meses
      * @return array{atual: int, anterior: int, serie: list<array{periodo: string, valor: int}>}
      */
-    private static function indicador(array $porMes, array $meses, string $anterior): array
+    public static function indicador(array $porMes, array $meses, string $anterior): array
     {
         return [
             'atual' => $porMes[end($meses)] ?? 0,
@@ -239,7 +249,7 @@ final class GestaoEstrategica
         ];
     }
 
-    private static function rotulo(string $periodo): string
+    public static function rotulo(string $periodo): string
     {
         $nome = Carbon::createFromFormat('Y-m-d', "{$periodo}-01")->locale('pt_BR')->translatedFormat('F');
 
