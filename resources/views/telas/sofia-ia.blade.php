@@ -11,6 +11,7 @@
       class="sofia-ai-screen"
       id="sofiaTela"
       data-transcricao-servidor="{{ $transcricaoConfigurada ? '1' : '0' }}"
+      data-voz-elevenlabs="{{ $vozElevenLabs ? '1' : '0' }}"
       data-modelos='@json($modelosSofia)'
       data-modelo-padrao="{{ $modeloSofiaPadrao ?? '' }}"
     >
@@ -302,6 +303,10 @@
 
               <small class="sofia-disclaimer">
                 Assistente oficial do HC Brain. Confira informações importantes na base antes de decidir.
+                @if ($vozElevenLabs)
+                  {{-- O plano gratuito do ElevenLabs exige o crédito à voz gerada. --}}
+                  Voz da Sofia gerada com ElevenLabs (elevenlabs.io).
+                @endif
               </small>
             </div>
           </div>

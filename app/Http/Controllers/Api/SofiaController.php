@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\EnviarAudioSofiaRequest;
+use App\Http\Requests\FalarSofiaRequest;
 use App\Http\Requests\PerguntarSofiaRequest;
 use App\Models\SofiaConversa;
 use App\Models\SugestaoSofia;
 use App\Support\Sofia;
 use App\Support\SofiaContexto;
 use App\Support\Transcricao;
+use App\Support\VozDaSofia;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -134,6 +136,36 @@ class SofiaController extends Controller
         return response()->json([
             'resposta' => $resultado['resposta'],
             'conversa' => $resultado['conversa']->paraTela(),
+        ]);
+    }
+
+    /**
+     * A resposta da Sofia em MP3, pela voz do ElevenLabs. Quando a voz não
+     * está configurada ou o ElevenLabs recusa (créditos do mês esgotados, por
+     * exemplo), a tela cai para a voz do navegador.
+     */
+    public function falar(FalarSofiaRequest $request): Response|JsonResponse
+    {
+        if (! VozDaSofia::configurada()) {
+            return response()->json([
+                'message' => 'A voz do ElevenLabs não está configurada. Defina ELEVENLABS_API_KEY e ELEVENLABS_VOICE_ID no ambiente.',
+            ], 503);
+        }
+
+        try {
+            $mp3 = VozDaSofia::sintetizar($request->texto());
+        } catch (Throwable $excecao) {
+            report($excecao);
+
+            return response()->json([
+                'message' => 'A voz do ElevenLabs não respondeu agora. A Sofia vai ler com a voz do navegador.',
+            ], 502);
+        }
+
+        return response($mp3, 200, [
+            'Content-Type' => 'audio/mpeg',
+            'Content-Length' => (string) strlen($mp3),
+            'Cache-Control' => 'private, max-age=3600',
         ]);
     }
 

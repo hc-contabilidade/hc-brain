@@ -112,6 +112,34 @@ export function enviarArquivo<T>(caminho: string, dados: FormData): Promise<T> {
 }
 
 /**
+ * POST cuja resposta é um arquivo (o áudio da Sofia, por exemplo), não JSON.
+ * Falhas seguem o mesmo ErroDeApi das outras chamadas.
+ */
+export async function enviarParaArquivo(caminho: string, corpo: unknown): Promise<Blob> {
+    const resposta = await fetch(`${BASE}${caminho}`, {
+        method: "POST",
+        headers: {
+            Accept: "application/json, audio/mpeg",
+            "Content-Type": "application/json",
+            "X-Requested-With": "XMLHttpRequest",
+            "X-CSRF-TOKEN": tokenCsrf(),
+        },
+        body: JSON.stringify(corpo),
+    });
+
+    if (!resposta.ok) {
+        const erro = ((await resposta.json().catch(() => null)) ?? {}) as CorpoDeErro;
+        throw new ErroDeApi(
+            resposta.status,
+            erro.message ?? "Não foi possível falar com o servidor.",
+            erro.errors ?? {},
+        );
+    }
+
+    return resposta.blob();
+}
+
+/**
  * POST que lê um fluxo SSE. Cada `data:` vira um objeto; 4xx/5xx em JSON
  * seguem o mesmo ErroDeApi das outras chamadas.
  */
@@ -143,9 +171,9 @@ export async function enviarFluxo(
         const validacao = Object.values(erro.errors ?? {}).flat()[0];
         throw new ErroDeApi(
             resposta.status || 502,
-            erro.message
-                ?? (typeof validacao === "string" ? validacao : null)
-                ?? (resposta.status
+            erro.message ??
+                (typeof validacao === "string" ? validacao : null) ??
+                (resposta.status
                     ? `Não foi possível falar com o servidor (${resposta.status}).`
                     : "Não foi possível falar com o servidor."),
             erro.errors ?? {},

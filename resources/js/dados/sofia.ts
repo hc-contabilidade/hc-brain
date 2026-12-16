@@ -7,6 +7,7 @@
 import {
     enviarArquivo,
     enviarFluxo,
+    enviarParaArquivo,
     obter,
     remover,
     enviar,
@@ -116,8 +117,8 @@ export async function perguntarSofia(
     } catch (erro) {
         // Sem chave ou sessão caída: não adianta tentar de outro jeito.
         if (
-            erro instanceof ErroDeApi
-            && (erro.status === 401 || erro.status === 419 || erro.status === 503)
+            erro instanceof ErroDeApi &&
+            (erro.status === 401 || erro.status === 419 || erro.status === 503)
         ) {
             throw erro;
         }
@@ -153,9 +154,9 @@ async function perguntarEmFluxo(
             pedido.aoToken?.(evento.token);
         }
         if (
-            evento.done === true
-            && evento.conversa
-            && typeof evento.resposta === "string"
+            evento.done === true &&
+            evento.conversa &&
+            typeof evento.resposta === "string"
         ) {
             resposta = evento.resposta;
             conversa = evento.conversa as ConversaSofia;
@@ -198,4 +199,9 @@ export function enviarAudioSofia(
     });
 
     return enviarArquivo("/sofia/audio", dados);
+}
+
+/** MP3 da resposta na voz do ElevenLabs. Falha quando a voz não está disponível. */
+export function vozDaSofiaEmAudio(texto: string): Promise<Blob> {
+    return enviarParaArquivo("/sofia/falar", { texto });
 }

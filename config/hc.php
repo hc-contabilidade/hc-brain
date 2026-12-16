@@ -149,6 +149,20 @@ return [
             'modelo' => env('OPENAI_TRANSCRIPTION_MODEL', 'whisper-1'),
         ],
 
+        /*
+        | Voz da Sofia pelo ElevenLabs. Sem chave e sem voz, o navegador fala
+        | com a voz dele, como antes. O Flash gasta metade dos créditos por
+        | caractere; o teto corta respostas longas para o plano não acabar
+        | numa leitura só.
+        */
+        'voz' => [
+            'chave' => env('ELEVENLABS_API_KEY'),
+            'voz_id' => env('ELEVENLABS_VOICE_ID'),
+            'modelo' => env('ELEVENLABS_MODEL', 'eleven_flash_v2_5'),
+            'url' => env('ELEVENLABS_URL', 'https://api.elevenlabs.io/v1/text-to-speech'),
+            'limite_caracteres' => (int) env('ELEVENLABS_LIMITE_CARACTERES', 1500),
+        ],
+
         'chat' => [
             /* Id do catálogo abaixo. Continua aceitando OPENAI_CHAT_MODEL. */
             'modelo' => env('SOFIA_CHAT_MODEL', env('OPENAI_CHAT_MODEL', 'gpt-4o-mini')),

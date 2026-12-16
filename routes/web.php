@@ -191,5 +191,8 @@ Route::middleware('auth')->group(function () {
             ->middleware('throttle:10,1');
         Route::post('/sofia/audio', [Api\SofiaController::class, 'audio'])
             ->middleware('throttle:10,1');
+        // Cada leitura gasta créditos do ElevenLabs.
+        Route::post('/sofia/falar', [Api\SofiaController::class, 'falar'])
+            ->middleware('throttle:20,1');
     });
 });

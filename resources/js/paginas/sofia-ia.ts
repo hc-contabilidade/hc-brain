@@ -30,19 +30,13 @@ import {
     importarConversasSofia,
     perguntarSofia,
     tituloDaConversa,
+    vozDaSofiaEmAudio,
     type AutorMensagem,
     type ConversaSofia,
     type MensagemSofia,
 } from "../dados/sofia.ts";
 import { combina, termoDeBusca } from "../comum/busca.ts";
-import {
-    alvoMaisProximo,
-    campo,
-    dado,
-    porId,
-    talvez,
-    todos,
-} from "../comum/dom.ts";
+import { alvoMaisProximo, campo, dado, porId, talvez, todos } from "../comum/dom.ts";
 import {
     atualizarSecao,
     observarEstado,
@@ -150,6 +144,11 @@ const aviso = porId("sofiaAviso");
 const transcricaoNoServidor = dado(tela, "transcricaoServidor") === "1";
 const ditadoNoNavegador = reconhecimentoDisponivel() !== null;
 const audioDisponivel = ditadoNoNavegador || transcricaoNoServidor;
+
+/* Com a voz do ElevenLabs configurada no servidor, a Sofia fala com ela; se
+   ela falhar (créditos do mês acabaram, por exemplo), cai para a voz do
+   navegador sem a pessoa precisar fazer nada. */
+let vozElevenLabs = dado(tela, "vozElevenlabs") === "1";
 
 const modelosSofia: ModeloSofia[] = lerModelos(dado(tela, "modelos"));
 const modeloPadraoServidor = dado(tela, "modeloPadrao");
@@ -262,14 +261,12 @@ function renderMenuModelo(): void {
     const filtrados = modelosFiltrados();
 
     if (modelosSofia.length === 0) {
-        modeloOpcoes.innerHTML =
-            `<p class="sofia-modelo-vazio">Nenhum modelo configurado. Defina no ambiente a chave de um provedor (OpenAI, Gemini, OpenRouter, DeepSeek, xAI, Mistral ou Groq).</p>`;
+        modeloOpcoes.innerHTML = `<p class="sofia-modelo-vazio">Nenhum modelo configurado. Defina no ambiente a chave de um provedor (OpenAI, Gemini, OpenRouter, DeepSeek, xAI, Mistral ou Groq).</p>`;
         return;
     }
 
     if (filtrados.length === 0) {
-        modeloOpcoes.innerHTML =
-            `<p class="sofia-modelo-vazio">Nenhum modelo encontrado para “${escapar(modeloBusca.value.trim())}”.</p>`;
+        modeloOpcoes.innerHTML = `<p class="sofia-modelo-vazio">Nenhum modelo encontrado para “${escapar(modeloBusca.value.trim())}”.</p>`;
         return;
     }
 
@@ -442,8 +439,7 @@ const VOZ_MASCULINA =
     /daniel|ricardo|felipe|ant[oô]nio|jo[aã]o|male|masculina|microsoft david|microsoft mark/i;
 
 /** Vozes neurais / online soam bem mais naturais que as locais do Windows. */
-const VOZ_NATURAL =
-    /natural|neural|online|premium|enhanced|google|microsoft .+ online/i;
+const VOZ_NATURAL = /natural|neural|online|premium|enhanced|google|microsoft .+ online/i;
 
 /** Vozes compactas / desktop antigas ficam metálicas. */
 const VOZ_ROBOTICA = /desktop|compact|espeak|sapi|mobile/i;
@@ -527,9 +523,60 @@ function fatiarParaFala(texto: string): string[] {
 }
 
 /** Fala o texto e resolve quando termina — ou quando alguém interrompe. */
-function falar(texto: string): Promise<void> {
+async function falar(texto: string): Promise<void> {
     const limpo = textoParaFala(texto);
-    if (!sinteseDeVoz || !limpo) return Promise.resolve();
+    if (!limpo) return;
+
+    if (vozElevenLabs && (await falarComElevenLabs(limpo))) return;
+
+    await falarNoNavegador(limpo);
+}
+
+/**
+ * Toca a fala gerada pelo ElevenLabs. Devolve `false` quando não deu para
+ * tocar, para a voz do navegador assumir; interromper conta como `true`.
+ */
+function falarComElevenLabs(texto: string): Promise<boolean> {
+    return new Promise((resolver) => {
+        let audio: HTMLAudioElement | null = null;
+        let endereco: string | null = null;
+        let terminou = false;
+
+        const encerrar = (tocou: boolean): void => {
+            if (terminou) return;
+            terminou = true;
+            if (encerrarFalaAtual === interromper) {
+                encerrarFalaAtual = null;
+            }
+            audio?.pause();
+            if (endereco) URL.revokeObjectURL(endereco);
+            resolver(tocou);
+        };
+        const interromper = (): void => encerrar(true);
+        encerrarFalaAtual = interromper;
+
+        vozDaSofiaEmAudio(texto)
+            .then((mp3) => {
+                if (terminou) return;
+                endereco = URL.createObjectURL(mp3);
+                audio = new Audio(endereco);
+                audio.onended = () => encerrar(true);
+                audio.onerror = () => encerrar(false);
+                return audio.play();
+            })
+            .catch((erro: unknown) => {
+                // Sem configuração no servidor, nem adianta tentar de novo nesta página.
+                if (erro instanceof ErroDeApi && erro.status === 503) {
+                    vozElevenLabs = false;
+                }
+                encerrar(false);
+            });
+    });
+}
+
+/** A voz do próprio navegador, frase a frase. */
+function falarNoNavegador(limpo: string): Promise<void> {
+    if (!sinteseDeVoz) return Promise.resolve();
 
     if (!vozDaSofia) {
         escolherVozPortuguesa();
@@ -650,9 +697,10 @@ function htmlMensagem(mensagem: MensagemSofia, indice: number): string {
         return `<div class="message user"><div class="message-texto">${escapar(mensagem.texto)}</div></div>`;
     }
 
-    const ouvir = sinteseDeVoz
-        ? `<button type="button" class="sofia-ouvir" data-ouvir="${indice}" aria-pressed="false">Ouvir</button>`
-        : "";
+    const ouvir =
+        sinteseDeVoz || vozElevenLabs
+            ? `<button type="button" class="sofia-ouvir" data-ouvir="${indice}" aria-pressed="false">Ouvir</button>`
+            : "";
 
     return `
       <div class="message bot">

@@ -6,6 +6,7 @@ use App\Http\Resources\UsuarioResource;
 use App\Models\Empresa;
 use App\Support\SofiaModelos;
 use App\Support\Transcricao;
+use App\Support\VozDaSofia;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -40,6 +41,7 @@ class TelaController extends Controller
     {
         return view('telas.sofia-ia', [
             'transcricaoConfigurada' => Transcricao::configurada(),
+            'vozElevenLabs' => VozDaSofia::configurada(),
             'modelosSofia' => SofiaModelos::paraTela(),
             'modeloSofiaPadrao' => SofiaModelos::padrao(),
         ]);
