@@ -140,7 +140,16 @@ function renderLista(): void {
 }
 
 async function carregar(): Promise<void> {
-    const resposta = await carregarAuditoria(filtros(), pagina);
+    let resposta: Awaited<ReturnType<typeof carregarAuditoria>>;
+    try {
+        resposta = await carregarAuditoria(filtros(), pagina);
+    } catch (erro) {
+        // Sem isso a tabela ficaria parada em "Carregando…" para sempre.
+        const mensagem =
+            erro instanceof Error ? erro.message : "Não foi possível carregar a trilha.";
+        corpo.innerHTML = `<tr><td colspan="4"><div class="empty-state">${escapar(mensagem)}</div></td></tr>`;
+        return;
+    }
     registros = resposta.data;
     aberto = null;
 

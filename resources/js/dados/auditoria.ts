@@ -55,5 +55,6 @@ export function carregarAuditoria(
     for (const [chave, valor] of Object.entries(filtros)) {
         if (valor) parametros.set(chave, valor);
     }
-    return obter<PaginaDeAuditoria>(`/api/auditoria?${parametros.toString()}`);
+    // O `obter` já prefixa /api.
+    return obter<PaginaDeAuditoria>(`/auditoria?${parametros.toString()}`);
 }
