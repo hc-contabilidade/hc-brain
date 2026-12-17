@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Support\AlertasDeAcesso;
 use App\Support\Auditoria;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +41,10 @@ class LoginController extends Controller
         $lembrar = $request->boolean('remember');
 
         if (! Auth::attempt([...$dados, 'status' => 'Ativo'], $lembrar)) {
+            AlertasDeAcesso::aoFalharLogin(
+                Auditoria::registrarFalhaDeLogin($dados['email'], User::query()->where('email', $dados['email'])->first()),
+            );
+
             throw ValidationException::withMessages([
                 'email' => 'E-mail ou senha incorretos. Verifique os dados e tente novamente.',
             ]);
@@ -48,7 +54,7 @@ class LoginController extends Controller
 
         $usuario = $request->user();
         $usuario->forceFill(['ultimo_acesso' => now()])->save();
-        Auditoria::registrarAcesso('entrou', $usuario);
+        AlertasDeAcesso::aoEntrar(Auditoria::registrarAcesso('entrou', $usuario));
 
         if ($lembrar) {
             Cookie::queue(self::COOKIE_EMAIL, $usuario->email, self::DIAS_LEMBRADOS * 24 * 60);

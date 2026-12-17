@@ -165,7 +165,15 @@ Route::middleware('auth')->group(function () {
             Route::delete('/usuarios/{usuario}', [Api\UsuarioController::class, 'destroy']);
         });
 
-        Route::get('/auditoria', [Api\AuditoriaController::class, 'index'])->middleware('tela:auditoria');
+        Route::middleware('tela:auditoria')->group(function () {
+            Route::get('/auditoria', [Api\AuditoriaController::class, 'index']);
+            Route::get('/auditoria/resumo', [Api\AuditoriaController::class, 'resumo']);
+            Route::get('/auditoria/exportar', [Api\AuditoriaController::class, 'exportar']);
+            Route::post('/auditoria/{registroAuditoria}/conferir', [Api\AuditoriaController::class, 'conferir']);
+            Route::get('/auditoria/redes', [Api\RedeConfiavelController::class, 'index']);
+            Route::post('/auditoria/redes', [Api\RedeConfiavelController::class, 'store']);
+            Route::delete('/auditoria/redes/{redeConfiavel}', [Api\RedeConfiavelController::class, 'destroy']);
+        });
 
         Route::get('/agendas-google', [Api\ContaGoogleController::class, 'index']);
         Route::post('/agendas-google/sincronizar', [Api\ContaGoogleController::class, 'sincronizar']);

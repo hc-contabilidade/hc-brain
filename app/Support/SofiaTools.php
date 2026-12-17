@@ -264,7 +264,7 @@ final class SofiaTools
             ),
             self::funcao(
                 'consultar_auditoria',
-                'Consulta a trilha de auditoria: quem criou, alterou, excluiu ou abriu cada registro, quando e se foi pela tela ou pela Sofia. Use para "quem cadastrou o usuário X?", "o que a Joana alterou hoje?", "quem excluiu o projeto Y?". Devolve os mais recentes primeiro.',
+                'Consulta a trilha de auditoria: quem criou, alterou, excluiu ou abriu cada registro, quem entrou, saiu, errou a senha, abriu uma tela ou teve acesso negado, quando (com segundos), por qual rota e função, de qual IP e navegador, e os alertas de acesso suspeito. Use para "quem cadastrou o usuário X?", "o que a Joana alterou hoje?", "de qual IP a Joana entrou?", "teve algum alerta hoje?". Devolve os mais recentes primeiro.',
                 [
                     'busca' => ['type' => 'string', 'description' => 'Trecho do nome de quem fez, do registro mexido (ex.: nome do usuário) ou do tipo (Usuário, Projeto…).'],
                     'acao' => ['type' => 'string', 'enum' => RegistroAuditoria::ACOES, 'description' => 'Filtrar por ação.'],
@@ -313,7 +313,7 @@ final class SofiaTools
                 'criar_processo' => self::criarProcesso($argumentos),
                 'consultar_auditoria' => self::consultarAuditoria($argumentos),
                 default => ['erro' => 'ferramenta não encontrada'],
-            });
+            }, $nome);
         } catch (Throwable $excecao) {
             report($excecao);
 
@@ -1271,10 +1271,15 @@ final class SofiaTools
         return [
             'total' => $registros->count(),
             'registros' => $registros->map(fn (RegistroAuditoria $registro): array => [
-                'quando' => $registro->created_at->setTimezone(GoogleAgenda::FUSO)->format('d/m/Y H:i'),
+                'quando' => $registro->created_at->setTimezone(GoogleAgenda::FUSO)->format('d/m/Y H:i:s'),
                 'frase' => Auditoria::frase($registro),
                 'origem' => $registro->origem,
                 'alteracoes' => $registro->alteracoes ?? [],
+                'rota' => $registro->rota === null ? null : trim($registro->metodo.' '.$registro->rota),
+                'funcao' => $registro->funcao,
+                'ip' => $registro->ip,
+                'navegador' => $registro->navegador === null ? null : Navegador::descrever($registro->navegador),
+                'alerta' => $registro->alerta,
             ])->all(),
             'caminho' => Telas::caminho('auditoria'),
         ];

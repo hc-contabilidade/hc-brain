@@ -1,8 +1,94 @@
 /* ==========================================================================
    TELA AUDITORIA
-   A trilha em tabela, com o detalhe do que mudou numa linha que abre embaixo.
-   A moldura, a tabela e as etiquetas vêm de comum/componentes.css.
+   O resumo em cartões, as abas (trilha, alertas, redes) e a trilha em
+   tabela, com os detalhes técnicos numa linha que abre embaixo. A moldura,
+   a tabela e as etiquetas vêm de comum/componentes.css.
    ========================================================================== */
+
+.auditoria-exportar {
+    text-decoration: none;
+}
+
+/* ---------- Resumo ---------- */
+
+.auditoria-resumo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: var(--esp-3);
+    margin-bottom: var(--esp-5);
+}
+
+.auditoria-cartao {
+    display: flex;
+    flex-direction: column;
+    gap: var(--esp-1);
+}
+
+.auditoria-cartao-titulo {
+    color: var(--texto-suave);
+    font-size: var(--texto-xs);
+    font-weight: var(--peso-forte);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.auditoria-cartao strong {
+    color: var(--texto-forte);
+    font-size: var(--texto-2xl);
+    font-weight: var(--peso-forte);
+    line-height: var(--altura-apertada);
+}
+
+.auditoria-cartao.destaque {
+    border-color: var(--amarelo);
+    background: var(--amarelo-fundo);
+}
+
+/* ---------- Abas ---------- */
+
+.auditoria-abas {
+    display: flex;
+    gap: var(--esp-1);
+    margin-bottom: var(--esp-4);
+    border-bottom: 1px solid var(--border);
+}
+
+.auditoria-aba {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-2);
+    margin-bottom: -1px;
+    padding: var(--esp-2) var(--esp-4);
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--texto-suave);
+    font-size: var(--texto-md);
+    font-weight: var(--peso-medio);
+    transition: var(--transicao);
+}
+
+.auditoria-aba:hover {
+    color: var(--texto-forte);
+}
+
+.auditoria-aba.active {
+    border-bottom-color: var(--roxo);
+    color: var(--texto-forte);
+}
+
+.auditoria-aba-contador {
+    min-width: 20px;
+    padding: 0 var(--esp-1);
+    border-radius: var(--raio-pill);
+    background: var(--vermelho-fundo);
+    color: var(--vermelho);
+    font-size: var(--texto-xs);
+    font-weight: var(--peso-forte);
+    text-align: center;
+}
+
+/* ---------- Tabela ---------- */
 
 .auditoria-linha {
     cursor: pointer;
@@ -13,15 +99,61 @@
     outline: none;
 }
 
-.auditoria-tabela td:first-child,
+.auditoria-linha-alerta td {
+    background: var(--amarelo-fundo);
+}
+
+.auditoria-linha-alerta td:first-child {
+    box-shadow: inset 3px 0 0 var(--amarelo);
+}
+
+.auditoria-quando,
 .auditoria-tabela td:last-child {
     white-space: nowrap;
 }
 
+.auditoria-quando {
+    font-variant-numeric: tabular-nums;
+}
+
+.auditoria-tecnico code,
+.auditoria-meu-ip code,
+.auditoria-detalhes dd,
+#auditoriaRedes code {
+    font-family: var(--fonte-mono);
+    font-size: var(--texto-sm);
+}
+
+.auditoria-tecnico code {
+    color: var(--texto-forte);
+    overflow-wrap: anywhere;
+}
+
+.auditoria-evento {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-1);
+}
+
+.auditoria-sinal {
+    display: inline-grid;
+    color: var(--amarelo);
+    place-items: center;
+}
+
+.auditoria-sinal.conferido {
+    color: var(--texto-fraco);
+}
+
+.auditoria-sinal svg {
+    width: 15px;
+    height: 15px;
+}
+
 .auditoria-frase {
     display: block;
+    margin-top: var(--esp-1);
     color: var(--texto-forte);
-    font-weight: var(--peso-forte);
 }
 
 .auditoria-detalhe {
@@ -31,8 +163,25 @@
     font-size: var(--texto-sm);
 }
 
+/* ---------- Detalhe da linha ---------- */
+
 .auditoria-alteracoes td {
     background: var(--surface);
+}
+
+.auditoria-detalhes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--esp-6);
+}
+
+.auditoria-alteracoes h3 {
+    margin: 0 0 var(--esp-2);
+    color: var(--texto-suave);
+    font-size: var(--texto-xs);
+    font-weight: var(--peso-forte);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
 }
 
 .auditoria-alteracoes dl {
@@ -60,6 +209,53 @@
     text-decoration: line-through;
 }
 
+.auditoria-alerta-caixa {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-3);
+    margin-bottom: var(--esp-4);
+    padding: var(--esp-3) var(--esp-4);
+    border: 1px solid var(--amarelo);
+    border-radius: var(--raio-md);
+    background: var(--amarelo-fundo);
+}
+
+.auditoria-alerta-caixa > svg {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    color: var(--amarelo);
+}
+
+.auditoria-alerta-caixa > div {
+    flex: 1;
+    min-width: 220px;
+}
+
+.auditoria-alerta-caixa strong {
+    color: var(--texto-forte);
+}
+
+.auditoria-alerta-caixa p {
+    margin: 2px 0 0;
+    color: var(--texto-suave);
+    font-size: var(--texto-sm);
+}
+
+.auditoria-conferido {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-1);
+    color: var(--verde);
+    font-size: var(--texto-sm);
+}
+
+.auditoria-conferido svg {
+    width: 14px;
+    height: 14px;
+}
+
 .auditoria-paginacao {
     display: flex;
     gap: var(--esp-3);
@@ -68,4 +264,23 @@
     padding: var(--esp-3) var(--esp-4);
     color: var(--texto-suave);
     font-size: var(--texto-sm);
+}
+
+/* ---------- Redes confiáveis ---------- */
+
+.auditoria-meu-ip {
+    margin: 0 0 var(--esp-4);
+    color: var(--texto);
+}
+
+.auditoria-acoes-rede {
+    width: 1%;
+    text-align: right;
+}
+
+.auditoria-nota {
+    margin: var(--esp-4) 0 0;
+    color: var(--texto-fraco);
+    font-size: var(--texto-sm);
+    line-height: var(--altura-normal);
 }
