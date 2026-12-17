@@ -147,9 +147,11 @@ export async function enviarFluxo(
     caminho: string,
     corpo: unknown,
     aoEvento: (evento: Record<string, unknown>) => void,
+    sinal?: AbortSignal,
 ): Promise<void> {
     const resposta = await fetch(`${BASE}${caminho}`, {
         method: "POST",
+        signal: sinal ?? null,
         headers: {
             Accept: "text/event-stream",
             "Content-Type": "application/json",

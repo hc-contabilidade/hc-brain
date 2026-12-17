@@ -81,7 +81,7 @@
 }
 
 .sofia-historico-rotulo {
-    margin: var(--esp-5) var(--esp-3) var(--esp-2);
+    margin: var(--esp-4) var(--esp-3) var(--esp-1);
     color: var(--texto-fraco);
     font-size: var(--texto-sm);
     font-weight: var(--peso-medio);
@@ -373,7 +373,7 @@
     border: 1px solid var(--border);
     border-radius: 12px;
     background: var(--surface);
-    box-shadow: 0 18px 48px rgb(8 12 24 / 32%);
+    box-shadow: var(--sombra-md);
 }
 
 .sofia-modelo-busca {
@@ -509,10 +509,41 @@
 }
 
 .sofia-palco {
+    position: relative;
     display: none;
     flex: 1;
     flex-direction: column;
     min-height: 0;
+}
+
+/* Aparece quando a pessoa subiu para reler e a resposta segue chegando embaixo. */
+.sofia-ir-ao-fim {
+    position: absolute;
+    bottom: var(--esp-3);
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-1);
+    min-height: 32px;
+    padding: 0 var(--esp-3);
+    border: 1px solid var(--border-forte);
+    border-radius: var(--raio-pill);
+    background: var(--surface-alto);
+    box-shadow: var(--sombra-md);
+    color: var(--texto);
+    font-size: var(--texto-sm);
+    transform: translateX(-50%);
+    transition: var(--transicao);
+}
+
+.sofia-ir-ao-fim:hover {
+    border-color: var(--roxo);
+    color: var(--texto-forte);
+}
+
+.sofia-ir-ao-fim svg {
+    width: 14px;
+    height: 14px;
 }
 
 .sofia-coluna.em-conversa {
@@ -544,8 +575,8 @@
     margin: 0 auto var(--esp-4);
     border-radius: 18px;
     background: linear-gradient(135deg, var(--roxo), var(--azul));
-    box-shadow: 0 16px 40px rgb(124 108 245 / 28%);
-    color: #fff;
+    box-shadow: 0 16px 40px color-mix(in srgb, var(--roxo) 28%, transparent);
+    color: var(--sobre-roxo);
     font-size: var(--texto-xl);
     font-weight: var(--peso-forte);
     place-items: center;
@@ -683,7 +714,7 @@
 }
 
 .message.user.message-voz .message-texto {
-    border: 1px solid rgb(124 108 245 / 32%);
+    border: 1px solid color-mix(in srgb, var(--roxo) 32%, transparent);
     background: var(--roxo-fundo);
 }
 
@@ -753,7 +784,7 @@
     margin-top: 2px;
     border-radius: var(--raio-sm);
     background: linear-gradient(135deg, var(--roxo), var(--azul));
-    color: #fff;
+    color: var(--sobre-roxo);
     font-size: var(--texto-xs);
     font-weight: var(--peso-forte);
     place-items: center;
@@ -910,7 +941,7 @@
     border: none;
     border-radius: 50%;
     background: var(--roxo);
-    color: #fff;
+    color: var(--sobre-roxo);
     place-items: center;
     transition: var(--transicao);
 }
@@ -923,6 +954,29 @@
 .sofia-send:hover {
     background: var(--roxo-claro);
     color: var(--sobre-roxo-claro);
+}
+
+/* O quadrado cheio diz "parar" sem texto; a cor neutra o separa do enviar roxo. */
+.sofia-parar {
+    background: var(--texto-forte);
+    color: var(--bg);
+}
+
+.sofia-parar svg {
+    width: 13px;
+    height: 13px;
+    fill: currentcolor;
+}
+
+.sofia-parar:hover {
+    background: var(--texto);
+    color: var(--bg);
+}
+
+.sofia-compose-wrap.arrastando .sofia-pill {
+    border-style: dashed;
+    border-color: var(--roxo);
+    background: var(--roxo-fundo);
 }
 
 .sofia-attachment {
@@ -1005,7 +1059,7 @@
     height: 10px;
     border-radius: 50%;
     background: var(--vermelho);
-    box-shadow: 0 0 0 0 rgb(240 99 126 / 60%);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--vermelho) 60%, transparent);
     animation: sofia-gravando 1.4s ease-out infinite;
 }
 
@@ -1092,7 +1146,7 @@
     border: none;
     border-radius: 50%;
     background: var(--roxo);
-    color: #fff;
+    color: var(--sobre-roxo);
     place-items: center;
     transition: var(--transicao);
 }
@@ -1232,8 +1286,8 @@
     border-radius: 50%;
     background: radial-gradient(
         circle,
-        rgb(124 108 245 / 45%) 0%,
-        rgb(124 108 245 / 0%) 66%
+        color-mix(in srgb, var(--roxo) 45%, transparent) 0%,
+        color-mix(in srgb, var(--roxo) 0%, transparent) 66%
     );
     opacity: calc(0.3 + var(--nivel) * 0.7);
     filter: blur(12px);
@@ -1246,10 +1300,14 @@
     inset: 0;
     overflow: hidden;
     border-radius: 50%;
-    background: radial-gradient(circle at 34% 28%, #2b2555 0%, #0d1322 72%);
+    background: radial-gradient(
+        circle at 34% 28%,
+        var(--voz-esfera-luz) 0%,
+        var(--voz-esfera-sombra) 72%
+    );
     box-shadow:
-        inset 0 0 60px rgb(124 108 245 / 35%),
-        0 0 80px rgb(124 108 245 / 22%);
+        inset 0 0 60px color-mix(in srgb, var(--roxo) 35%, transparent),
+        0 0 80px color-mix(in srgb, var(--roxo) 22%, transparent);
 }
 
 .sofia-esfera-nucleo i {
@@ -1323,15 +1381,15 @@
 .sofia-esfera[data-estado="falando"] .sofia-esfera-brilho {
     background: radial-gradient(
         circle,
-        rgb(167 155 255 / 62%) 0%,
-        rgb(124 108 245 / 0%) 68%
+        color-mix(in srgb, var(--roxo-claro) 62%, transparent) 0%,
+        color-mix(in srgb, var(--roxo) 0%, transparent) 68%
     );
 }
 
 .sofia-esfera[data-estado="falando"] .sofia-esfera-nucleo {
     box-shadow:
-        inset 0 0 70px rgb(167 155 255 / 55%),
-        0 0 120px rgb(124 108 245 / 42%);
+        inset 0 0 70px color-mix(in srgb, var(--roxo-claro) 55%, transparent),
+        0 0 120px color-mix(in srgb, var(--roxo) 42%, transparent);
 }
 
 .sofia-esfera[data-estado="falando"] .sofia-esfera-nucleo i {
@@ -1383,11 +1441,11 @@
 
 @keyframes sofia-gravando {
     0% {
-        box-shadow: 0 0 0 0 rgb(240 99 126 / 55%);
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--vermelho) 55%, transparent);
     }
 
     100% {
-        box-shadow: 0 0 0 10px rgb(240 99 126 / 0%);
+        box-shadow: 0 0 0 10px color-mix(in srgb, var(--vermelho) 0%, transparent);
     }
 }
 

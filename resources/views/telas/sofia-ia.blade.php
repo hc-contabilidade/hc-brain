@@ -40,7 +40,7 @@
           <input id="sofiaBuscaChats" type="search" placeholder="Buscar em chats" autocomplete="off" />
         </label>
 
-        <p class="sofia-historico-rotulo">Recentes</p>
+        {{-- Os rótulos por data (Hoje, Ontem…) são desenhados junto com a lista. --}}
         <div class="sofia-conversas" id="sofiaConversas"></div>
 
         <div class="sofia-usuario">
@@ -118,7 +118,17 @@
 
         <div class="sofia-coluna" id="sofiaColuna">
           <div class="sofia-palco" id="sofiaPalco">
-            <div class="chat" id="chat" aria-live="polite"></div>
+            {{--
+              O chat não é região "ao vivo": ele muda a cada pedaço da resposta e o
+              leitor de tela repetiria tudo. Quem avisa o andamento é o status abaixo.
+            --}}
+            <div class="chat" id="chat"></div>
+            <p class="sr-only" id="sofiaStatus" role="status" aria-live="polite"></p>
+
+            <button type="button" class="sofia-ir-ao-fim" id="sofiaIrAoFim" hidden>
+              <i data-lucide="arrow-down"></i>
+              <span>Ir para o fim</span>
+            </button>
           </div>
 
           <div class="sofia-centro">
@@ -130,6 +140,9 @@
                 Escolha o modelo no topo, pergunte por texto, grave um áudio ou anexe um arquivo.
                 Pesquisar busca amplo; Base HC consulta os cadastros da empresa.
               </p>
+
+              {{-- Perguntas de exemplo vindas de /api/sofia/sugestoes: o clique só preenche o campo. --}}
+              <div class="sofia-suggestions" id="sofiaSugestoes" hidden></div>
             </div>
 
             <div class="sofia-compose-wrap" id="sofiaCompose">
@@ -293,6 +306,18 @@
 
                   <button class="sofia-send" id="sofiaSend" type="submit" aria-label="Enviar pergunta" disabled>
                     <i data-lucide="arrow-up"></i>
+                  </button>
+
+                  {{-- Toma o lugar do enviar enquanto a Sofia responde. --}}
+                  <button
+                    class="sofia-send sofia-parar"
+                    id="sofiaParar"
+                    type="button"
+                    title="Parar resposta"
+                    aria-label="Parar resposta"
+                    hidden
+                  >
+                    <i data-lucide="square"></i>
                   </button>
                 </div>
               </form>

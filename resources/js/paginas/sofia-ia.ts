@@ -25,7 +25,9 @@ import { ErroDeApi } from "../comum/api.ts";
 import {
     apagarConversaSofia,
     carregarConversasSofia,
+    carregarSugestoes,
     enviarAudioSofia,
+    foiInterrompida,
     historicoDaConversa,
     importarConversasSofia,
     perguntarSofia,
@@ -44,7 +46,8 @@ import {
     type ModoSofia,
 } from "../comum/estado.ts";
 import { escapar } from "../comum/formato.ts";
-import { desenharIcones, icone } from "../comum/icones.ts";
+import { confirmarAcao } from "../comum/formulario.ts";
+import { desenharIcones, icone, iconeSeguro } from "../comum/icones.ts";
 import { htmlDeMarkdown, textoParaFala } from "../comum/markdown.ts";
 import { iniciarPagina } from "../comum/shell.ts";
 
@@ -138,6 +141,14 @@ const vozInterromper = porId<HTMLButtonElement>("sofiaVozInterromper");
 const esfera = porId("sofiaEsfera");
 const dicaVoz = porId("sofiaDicaVoz");
 const aviso = porId("sofiaAviso");
+const parar = porId<HTMLButtonElement>("sofiaParar");
+const irAoFim = porId<HTMLButtonElement>("sofiaIrAoFim");
+const statusDaResposta = porId("sofiaStatus");
+const sugestoes = porId("sofiaSugestoes");
+const compor = porId("sofiaCompose");
+
+/** Distância do fim (px) em que a conversa ainda conta como "acompanhando". */
+const MARGEM_DO_FIM = 80;
 
 /* Os dois caminhos do áudio, decididos antes do primeiro clique: ditar no
    próprio navegador, ou mandar o arquivo para o servidor transcrever. */
@@ -328,6 +339,29 @@ function renderModelo(): void {
 /** Chats que ainda estão esperando a resposta da Sofia. */
 const aguardando = new Set<string>();
 
+/**
+ * Chats com resposta em curso (do envio até o último pedaço), com o
+ * controlador que a interrompe. `aguardando` termina no primeiro pedaço;
+ * este só termina quando a resposta acaba — é ele que impede uma segunda
+ * pergunta no meio do fluxo.
+ */
+const respondendo = new Map<string, AbortController>();
+
+/**
+ * Texto que está chegando, por chat. Durante o fluxo só o último balão é
+ * redesenhado; o estado (e o localStorage) recebe o texto uma vez, no fim.
+ */
+const parciais = new Map<string, string>();
+
+/** Quadro pendente que redesenha o balão em fluxo — um por quadro, não um por pedaço. */
+let quadroDoFluxo: number | null = null;
+
+/** A pessoa está no fim da conversa: a rolagem acompanha a resposta. */
+let acompanhandoFim = true;
+
+/** Chat que estava aberto no último desenho: ao trocar, a rolagem vai ao fim. */
+let conversaDesenhada: string | null = null;
+
 /** Chat que está esperando a transcrição de um arquivo de áudio. */
 let transcrevendoId: string | null = null;
 
@@ -396,10 +430,19 @@ function ajustarCampo(): void {
 
 function esperandoResposta(): boolean {
     const aberta = conversaAberta();
-    return aberta !== null && aguardando.has(aberta.id);
+    return aberta !== null && (aguardando.has(aberta.id) || respondendo.has(aberta.id));
+}
+
+/** Resposta de texto em curso no chat aberto — a que o botão "Parar" interrompe. */
+function respostaInterrompivel(): boolean {
+    const aberta = conversaAberta();
+    return aberta !== null && respondendo.has(aberta.id);
 }
 
 function atualizarEnvio(): void {
+    const interrompivel = respostaInterrompivel();
+    parar.hidden = !interrompivel;
+    envio.hidden = interrompivel;
     envio.disabled =
         esperandoResposta() ||
         modoGravacao !== null ||
@@ -727,12 +770,67 @@ function htmlAudioPendente(): string {
     `;
 }
 
+/** Mensagens do chat com o texto em fluxo no lugar do que o estado ainda guarda. */
+function mensagensParaDesenhar(conversa: ConversaSofia | null): MensagemSofia[] {
+    const mensagens = conversa?.mensagens ?? [];
+    const parcial = conversa ? parciais.get(conversa.id) : undefined;
+    const ultima = mensagens.at(-1);
+    if (parcial === undefined || !ultima || ultima.autor !== "bot") return mensagens;
+    return [...mensagens.slice(0, -1), { ...ultima, texto: parcial }];
+}
+
+function pertoDoFim(): boolean {
+    return chat.scrollHeight - chat.scrollTop - chat.clientHeight <= MARGEM_DO_FIM;
+}
+
+function rolarAoFim(): void {
+    chat.scrollTop = chat.scrollHeight;
+    acompanhandoFim = true;
+    irAoFim.hidden = true;
+}
+
+/** Só puxa a rolagem quando a pessoa já estava no fim — quem subiu para reler fica onde está. */
+function acompanharFim(): void {
+    if (acompanhandoFim) {
+        rolarAoFim();
+        return;
+    }
+    irAoFim.hidden = false;
+}
+
+function anunciar(texto: string): void {
+    statusDaResposta.textContent = texto;
+}
+
+/** Redesenha só o último balão da Sofia; o resto do chat não muda durante o fluxo. */
+function desenharFluxo(): void {
+    quadroDoFluxo = null;
+    const aberta = conversaAberta();
+    const parcial = aberta ? parciais.get(aberta.id) : undefined;
+    if (parcial === undefined) return;
+
+    const balao = chat.querySelector<HTMLElement>(
+        ".message.bot:last-child .message-texto",
+    );
+    if (!balao) return;
+    balao.innerHTML = htmlDaSofia(parcial);
+    acompanharFim();
+}
+
+function agendarFluxo(): void {
+    if (quadroDoFluxo === null) {
+        quadroDoFluxo = window.requestAnimationFrame(desenharFluxo);
+    }
+}
+
 function renderConversa(): void {
     const aberta = conversaAberta();
-    const mensagens = aberta?.mensagens ?? [];
+    const mensagens = mensagensParaDesenhar(aberta);
     const pensando = aberta !== null && aguardando.has(aberta.id);
     const transcrevendo = aberta !== null && transcrevendoId === aberta.id;
     const conversando = mensagens.length > 0 || pensando || transcrevendo;
+    const trocouDeConversa = (aberta?.id ?? null) !== conversaDesenhada;
+    conversaDesenhada = aberta?.id ?? null;
 
     chat.innerHTML =
         mensagens.map(htmlMensagem).join("") +
@@ -758,7 +856,11 @@ function renderConversa(): void {
     titulo.hidden = !conversando;
     titulo.textContent = aberta?.titulo ?? "Novo chat";
 
-    if (conversando) chat.scrollTop = chat.scrollHeight;
+    if (!conversando || trocouDeConversa) {
+        rolarAoFim();
+    } else {
+        acompanharFim();
+    }
     atualizarEnvio();
 }
 
@@ -772,24 +874,54 @@ function previaDa(conversa: ConversaSofia): string {
     return linha.length > 42 ? `${linha.slice(0, 39).trimEnd()}…` : linha;
 }
 
+/** Faixa de data do chat na lateral, contada em dias de calendário. */
+function grupoDaData(atualizadoEm: number): string {
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    const dia = new Date(atualizadoEm);
+    dia.setHours(0, 0, 0, 0);
+    const dias = Math.round((hoje.getTime() - dia.getTime()) / 86_400_000);
+
+    if (dias <= 0) return "Hoje";
+    if (dias === 1) return "Ontem";
+    if (dias < 7) return "Últimos 7 dias";
+    if (dias < 30) return "Últimos 30 dias";
+    return "Mais antigos";
+}
+
+/** A busca olha o título e o texto das mensagens, não só o nome do chat. */
+function textoPesquisavel(conversa: ConversaSofia): string {
+    return [
+        conversa.titulo,
+        ...conversa.mensagens.map((mensagem) => mensagem.texto),
+    ].join(" ");
+}
+
 function renderHistorico(): void {
     const { conversaAtiva, conversas } = obterSecao("sofia");
     const palavras = termoDeBusca(buscaChats.value);
     const ordem = [...conversas]
         .sort((a, b) => b.atualizadoEm - a.atualizadoEm)
-        .filter((conversa) => combina(conversa.titulo, palavras));
+        .filter((conversa) => combina(textoPesquisavel(conversa), palavras));
 
     if (!ordem.length) {
         lista.innerHTML = `<p class="sofia-historico-vazio">${
-            palavras.length ? "Nenhum chat com esse nome." : "Nenhum chat ainda."
+            palavras.length ? "Nenhum chat encontrado." : "Nenhum chat ainda."
         }</p>`;
         return;
     }
 
+    let grupoAnterior = "";
     lista.innerHTML = ordem
         .map((conversa) => {
             const ativa = conversa.id === conversaAtiva ? " ativa" : "";
-            return `
+            const grupo = grupoDaData(conversa.atualizadoEm);
+            const rotulo =
+                grupo === grupoAnterior
+                    ? ""
+                    : `<p class="sofia-historico-rotulo">${grupo}</p>`;
+            grupoAnterior = grupo;
+            return `${rotulo}
               <div class="sofia-conversa${ativa}">
                 <button type="button" class="sofia-conversa-abrir" data-conversa="${escapar(conversa.id)}">
                   <span class="sofia-conversa-titulo">${escapar(conversa.titulo)}</span>
@@ -868,12 +1000,7 @@ function registrarPergunta(texto: string, voz = false): string {
 }
 
 function podePerguntar(pergunta: string): boolean {
-    const aberta = conversaAberta();
-    return (
-        pergunta.trim() !== "" &&
-        !(aberta !== null && aguardando.has(aberta.id)) &&
-        !modoGravacao
-    );
+    return pergunta.trim() !== "" && !esperandoResposta() && !modoGravacao;
 }
 
 /**
@@ -885,8 +1012,13 @@ async function enviarPergunta(pergunta: string, voz: boolean): Promise<string | 
     if (!podePerguntar(texto)) return null;
 
     limparAviso();
+    const controle = new AbortController();
+    /* Quem pergunta quer ver a resposta: volta ao fim mesmo se estava relendo. */
+    acompanhandoFim = true;
     const id = registrarPergunta(texto, voz);
     aguardando.add(id);
+    respondendo.set(id, controle);
+    anunciar("A Sofia está respondendo…");
     renderConversa();
 
     const conversa = obterSecao("sofia").conversas.find((item) => item.id === id);
@@ -896,47 +1028,72 @@ async function enviarPergunta(pergunta: string, voz: boolean): Promise<string | 
     let comecou = false;
     const { modo, modelo } = obterSecao("sofia");
 
+    /** Grava o texto final no estado: uma única vez, no fim do fluxo. */
+    const concluir = (texto: string): void => {
+        aguardando.delete(id);
+        respondendo.delete(id);
+        parciais.delete(id);
+        if (!conversaAindaExiste(id)) return;
+        if (comecou) {
+            substituirUltima(id, texto);
+        } else {
+            anexar(id, "bot", texto);
+        }
+        /* Se nada no estado mudou (mesmo texto), o observador não redesenha. */
+        renderConversa();
+    };
+
     try {
         const resultado = await perguntarSofia(texto, historico, {
             modo,
             modelo,
             conversaId: id,
             tela: "sofia-ia",
+            sinal: controle.signal,
             aoToken(token) {
-                if (!conversaAindaExiste(id)) return;
+                if (!conversaAindaExiste(id) || controle.signal.aborted) return;
                 resposta += token;
+                parciais.set(id, resposta);
                 if (!comecou) {
                     comecou = true;
                     aguardando.delete(id);
                     anexar(id, "bot", resposta);
                     return;
                 }
-                substituirUltima(id, resposta);
+                agendarFluxo();
             },
         });
         resposta = resultado.resposta;
-        if (!conversaAindaExiste(id)) return null;
-        if (!comecou) {
-            aguardando.delete(id);
-            anexar(id, "bot", resposta);
-        } else {
-            substituirUltima(id, resposta);
-        }
+        concluir(resposta);
+        anunciar("A Sofia respondeu.");
+        return conversaAindaExiste(id) ? resposta : null;
     } catch (erro) {
+        if (foiInterrompida(erro) || controle.signal.aborted) {
+            const parcial = resposta.trim();
+            concluir(
+                parcial
+                    ? `${parcial}\n\n_Resposta interrompida._`
+                    : "_Resposta interrompida._",
+            );
+            anunciar("Resposta interrompida.");
+            return null;
+        }
+
         resposta =
             erro instanceof ErroDeApi
                 ? erro.message
                 : "Não consegui consultar a base agora. Tente novamente em instantes.";
-        aguardando.delete(id);
-        if (!conversaAindaExiste(id)) return null;
-        if (comecou) {
-            substituirUltima(id, resposta);
-        } else {
-            anexar(id, "bot", resposta);
-        }
+        concluir(resposta);
+        anunciar("A Sofia não conseguiu responder.");
+        return conversaAindaExiste(id) ? resposta : null;
     }
+}
 
-    return resposta;
+/** Interrompe a resposta em curso no chat aberto, guardando o que já chegou. */
+function pararResposta(): void {
+    const aberta = conversaAberta();
+    if (!aberta) return;
+    respondendo.get(aberta.id)?.abort();
 }
 
 async function perguntar(pergunta: string, voz = false): Promise<void> {
@@ -1078,7 +1235,20 @@ async function hidratarConversas(): Promise<void> {
     }
 }
 
-function apagarConversa(id: string): void {
+async function apagarConversa(id: string): Promise<void> {
+    const conversa = obterSecao("sofia").conversas.find((item) => item.id === id);
+    if (!conversa) return;
+
+    const confirmou = await confirmarAcao(
+        "Apagar chat",
+        `O chat "${conversa.titulo}" e todas as mensagens dele serão apagados. Não dá para desfazer.`,
+        "Apagar",
+    );
+    if (!confirmou) return;
+
+    respondendo.get(id)?.abort();
+    respondendo.delete(id);
+    parciais.delete(id);
     aguardando.delete(id);
     if (transcrevendoId === id) transcrevendoId = null;
     void apagarConversaSofia(id).catch(() => undefined);
@@ -1755,6 +1925,56 @@ function arquivoEhAudio(arquivo: File): boolean {
     return /\.(webm|mp3|mpeg|mpga|m4a|mp4|wav|ogg|oga)$/i.test(arquivo.name);
 }
 
+/** Anexo pelo botão ou arrastado para o campo: só o primeiro áudio vale. */
+function anexarArquivos(selecionados: File[]): void {
+    if (!selecionados.length) return;
+
+    if (!transcricaoNoServidor) {
+        arquivos.value = "";
+        mostrarAviso(
+            "A transcrição de áudio não está configurada no servidor. Escreva a pergunta ou use o microfone.",
+        );
+        return;
+    }
+
+    const audio = selecionados.find(arquivoEhAudio) ?? null;
+    if (!audio) {
+        arquivos.value = "";
+        mostrarAviso(
+            "Anexe um áudio em webm, mp3, m4a, wav ou ogg — ou escreva a pergunta.",
+        );
+        return;
+    }
+
+    audioAnexado = audio;
+    anexo.classList.add("show");
+    anexoNome.textContent = `Áudio · ${audio.name}`;
+    limparAviso();
+    atualizarEnvio();
+}
+
+/** Perguntas de exemplo da tela inicial. Sem elas, a tela continua igual. */
+async function carregarPerguntasDeExemplo(): Promise<void> {
+    try {
+        const lista = await carregarSugestoes();
+        if (!lista.length) return;
+        sugestoes.innerHTML = lista
+            .map(
+                (sugestao) => `
+                  <button type="button" class="sofia-suggestion" data-sugestao="${escapar(sugestao.text)}">
+                    <span class="sofia-suggestion-icon">${iconeSeguro(sugestao.icon)}</span>
+                    <span>${escapar(sugestao.text)}</span>
+                  </button>
+                `,
+            )
+            .join("");
+        desenharIcones(sugestoes);
+        sugestoes.hidden = false;
+    } catch {
+        // As sugestões são um atalho; sem elas o campo continua funcionando.
+    }
+}
+
 porId<HTMLFormElement>("chatForm").addEventListener("submit", (evento) => {
     evento.preventDefault();
     enviarFormulario();
@@ -1769,7 +1989,73 @@ entrada.addEventListener("keydown", (evento) => {
     if (evento.key === "Enter" && !evento.shiftKey) {
         evento.preventDefault();
         enviarFormulario();
+        return;
     }
+
+    /* Seta para cima no campo vazio traz a última pergunta de volta, para corrigir e reenviar. */
+    if (evento.key === "ArrowUp" && entrada.value === "") {
+        const ultima = conversaAberta()
+            ?.mensagens.filter((mensagem) => mensagem.autor === "user")
+            .at(-1);
+        if (!ultima) return;
+        evento.preventDefault();
+        entrada.value = ultima.texto;
+        ajustarCampo();
+        atualizarEnvio();
+        focarFimDoCampo();
+    }
+});
+
+parar.addEventListener("click", () => {
+    pararResposta();
+    entrada.focus();
+});
+
+irAoFim.addEventListener("click", () => {
+    chat.scrollTo({
+        top: chat.scrollHeight,
+        behavior: movimentoReduzido() ? "auto" : "smooth",
+    });
+    acompanhandoFim = true;
+    irAoFim.hidden = true;
+});
+
+chat.addEventListener(
+    "scroll",
+    () => {
+        acompanhandoFim = pertoDoFim();
+        if (acompanhandoFim) irAoFim.hidden = true;
+    },
+    { passive: true },
+);
+
+sugestoes.addEventListener("click", (evento) => {
+    const botao = alvoMaisProximo<HTMLButtonElement>(evento, "[data-sugestao]");
+    if (!botao) return;
+    /* Os exemplos trazem "Empresa X": preencher em vez de enviar deixa trocar o nome antes. */
+    entrada.value = dado(botao, "sugestao");
+    ajustarCampo();
+    atualizarEnvio();
+    focarFimDoCampo();
+});
+
+/* Arrastar um áudio para a área do campo faz o mesmo que o botão de anexar. */
+compor.addEventListener("dragover", (evento) => {
+    if (!evento.dataTransfer?.types.includes("Files")) return;
+    evento.preventDefault();
+    compor.classList.add("arrastando");
+});
+
+compor.addEventListener("dragleave", (evento) => {
+    if (compor.contains(evento.relatedTarget as Node | null)) return;
+    compor.classList.remove("arrastando");
+});
+
+compor.addEventListener("drop", (evento) => {
+    if (!evento.dataTransfer?.files.length) return;
+    evento.preventDefault();
+    compor.classList.remove("arrastando");
+    anexarArquivos(Array.from(evento.dataTransfer.files));
 });
 
 porId("sofiaNovaConversa").addEventListener("click", novoChat);
@@ -1798,7 +2084,7 @@ chat.addEventListener("click", (evento) => {
     const botao = alvoMaisProximo<HTMLButtonElement>(evento, "[data-copiar]");
     if (!botao) return;
     const indice = Number(dado(botao, "copiar"));
-    const texto = conversaAberta()?.mensagens[indice]?.texto ?? "";
+    const texto = mensagensParaDesenhar(conversaAberta())[indice]?.texto ?? "";
     if (!texto) return;
 
     void navigator.clipboard.writeText(texto).then(() => {
@@ -1814,7 +2100,7 @@ chat.addEventListener("click", (evento) => {
 lista.addEventListener("click", (evento) => {
     const apagar = alvoMaisProximo(evento, "[data-apagar]");
     if (apagar) {
-        apagarConversa(dado(apagar, "apagar"));
+        void apagarConversa(dado(apagar, "apagar"));
         return;
     }
 
@@ -1825,23 +2111,7 @@ lista.addEventListener("click", (evento) => {
 anexarBtn.addEventListener("click", () => arquivos.click());
 
 arquivos.addEventListener("change", () => {
-    const selecionados = Array.from(arquivos.files ?? []);
-    if (!selecionados.length) return;
-
-    const audio = selecionados.find(arquivoEhAudio) ?? null;
-    if (!audio) {
-        arquivos.value = "";
-        mostrarAviso(
-            "Anexe um áudio em webm, mp3, m4a, wav ou ogg — ou escreva a pergunta.",
-        );
-        return;
-    }
-
-    audioAnexado = audio;
-    anexo.classList.add("show");
-    anexoNome.textContent = `Áudio · ${audio.name}`;
-    limparAviso();
-    atualizarEnvio();
+    anexarArquivos(Array.from(arquivos.files ?? []));
 });
 
 porId("removeSofiaAttachment").addEventListener("click", () => {
@@ -1985,6 +2255,7 @@ prepararEntradaDeVoz();
 aplicarModo(obterSecao("sofia").modo);
 renderModelo();
 desenharIcones(modeloBtn);
+void carregarPerguntasDeExemplo();
 await hidratarConversas();
 renderHistorico();
 renderConversa();

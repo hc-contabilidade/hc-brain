@@ -54,6 +54,9 @@
        acontece o contrário. Por isso o par é um token, e não um valor fixo. */
     --sobre-roxo-claro: #10131c;
 
+    /* Texto e ícone sobre o roxo cheio (enviar, marca da Sofia): branco nos dois temas. */
+    --sobre-roxo: #fff;
+
     --azul: #5b8cff;
     --azul-fundo: rgb(91 140 255 / 14%);
 
@@ -78,6 +81,8 @@
     --topbar-fundo: rgb(10 15 22 / 85%);
     --sobreposicao: rgb(4 8 14 / 70%);
     --voz-fundo: #101828;
+    --voz-esfera-luz: #2b2555;
+    --voz-esfera-sombra: #0d1322;
 
     /* ----------------------------------------------------------------------
      TIPOGRAFIA
