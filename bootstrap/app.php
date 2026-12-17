@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AcessarTela;
 use App\Http\Middleware\EncerrarAcessoInativo;
+use App\Http\Middleware\RegistrarRequisicao;
 use App\Http\Middleware\RegistrarUltimoAcesso;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,9 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         // Quem ficou Inativo sai na hora; quem navega logado atualiza o
         // "último acesso" da tela de Usuários.
+        // A auditoria marca o navegador (dispositivo) e registra telas abertas e acessos negados.
         $middleware->web(append: [
             EncerrarAcessoInativo::class,
             RegistrarUltimoAcesso::class,
+            RegistrarRequisicao::class,
         ]);
         // `tela:financeiro` barra a rota para quem o mapa de Telas não deixa abrir.
         $middleware->alias([
